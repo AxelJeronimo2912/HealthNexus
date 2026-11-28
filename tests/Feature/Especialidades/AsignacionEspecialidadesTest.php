@@ -68,16 +68,22 @@ class AsignacionEspecialidadesTest extends TestCase
         return $this->crearUsuarioConRol('administrador');
     }
 
+    /** Las cuentas del personal (incluidas sus especialidades) las administra Soporte. */
+    private function soporte(): User
+    {
+        return $this->crearUsuarioConRol('soporte');
+    }
+
     /* ============================================================
      |  1. DESDE USUARIOS: asignar especialidad a un colaborador
      ============================================================ */
 
-    public function test_administrador_asigna_una_especialidad_a_un_medico(): void
+    public function test_soporte_asigna_una_especialidad_a_un_medico(): void
     {
         $medico = $this->crearMedico();
         $especialidad = $this->crearEspecialidad();
 
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->post(route('admin.users.especialidades.asignar', $medico), [
                 'especialidad_id'            => $especialidad->id,
                 'numero_cedula_especialidad' => '98765432',
@@ -99,7 +105,7 @@ class AsignacionEspecialidadesTest extends TestCase
     {
         $medico = $this->crearMedico();
         $especialidad = $this->crearEspecialidad();
-        $admin = $this->administrador();
+        $admin = $this->soporte();
         $url = route('admin.users.especialidades.asignar', $medico);
 
         $this->actingAs($admin)->post($url, ['especialidad_id' => $especialidad->id]);
@@ -116,7 +122,7 @@ class AsignacionEspecialidadesTest extends TestCase
         $medico = $this->crearMedico();
         $cardiologia = $this->crearEspecialidad();
         $pediatria = $this->crearPediatria();
-        $admin = $this->administrador();
+        $admin = $this->soporte();
         $url = route('admin.users.especialidades.asignar', $medico);
 
         $this->actingAs($admin)->post($url, ['especialidad_id' => $cardiologia->id, 'es_principal' => 1]);
@@ -150,7 +156,7 @@ class AsignacionEspecialidadesTest extends TestCase
         $medico = $this->crearMedico();
         $especialidad = $this->crearEspecialidad();
 
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->post(
                 route('admin.users.especialidades.asignar', $medico),
                 array_merge(['especialidad_id' => $especialidad->id], $datosInvalidos)
@@ -160,14 +166,14 @@ class AsignacionEspecialidadesTest extends TestCase
         $this->assertDatabaseCount('especialidad_user', 0);
     }
 
-    public function test_administrador_quita_una_especialidad_del_medico(): void
+    public function test_soporte_quita_una_especialidad_del_medico(): void
     {
         $medico = $this->crearMedico();
         $especialidad = $this->crearEspecialidad();
         $this->asignar($medico, $especialidad);
         $pivotId = $this->pivotId($medico, $especialidad);
 
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->delete(route('admin.users.especialidades.quitar', [$medico, $pivotId]))
             ->assertSessionHas('success', 'Especialidad removida.');
 
@@ -183,13 +189,13 @@ class AsignacionEspecialidadesTest extends TestCase
         $pivotDeB = $this->pivotId($medicoB, $especialidad);
 
         // Se intenta borrar el registro de B usando la URL del médico A.
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->delete(route('admin.users.especialidades.quitar', [$medicoA, $pivotDeB]));
 
         $this->assertDatabaseHas('especialidad_user', ['id' => $pivotDeB]);
     }
 
-    public function test_administrador_marca_una_especialidad_como_principal(): void
+    public function test_soporte_marca_una_especialidad_como_principal(): void
     {
         $medico = $this->crearMedico();
         $cardiologia = $this->crearEspecialidad();
@@ -197,7 +203,7 @@ class AsignacionEspecialidadesTest extends TestCase
         $this->asignar($medico, $cardiologia, true);
         $this->asignar($medico, $pediatria);
 
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->post(route('admin.users.especialidades.principal', [$medico, $this->pivotId($medico, $pediatria)]))
             ->assertSessionHas('success', 'Especialidad marcada como principal.');
 
@@ -217,7 +223,7 @@ class AsignacionEspecialidadesTest extends TestCase
         $this->crearEspecialidad(['codigo' => 'GIN', 'nombre' => 'Ginecología', 'activo' => false]);
         $this->asignar($medico, $asignada);
 
-        $this->actingAs($this->administrador())
+        $this->actingAs($this->soporte())
             ->get(route('admin.users.especialidades', $medico))
             ->assertOk()
             ->assertViewHas('disponibles', fn ($disponibles) => $disponibles->pluck('id')->all() === [$libre->id]);

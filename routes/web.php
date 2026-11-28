@@ -83,6 +83,9 @@ Route::middleware(['auth'])->get('/dashboard', function () {
     if (str_starts_with($rol, 'farmac')) {
         return redirect()->route('farmacia.dashboard');
     }
+    if ($rol === 'soporte') {
+        return redirect()->route('admin.users.index');
+    }
 
     return view('dashboard');
 })->name('dashboard');
@@ -144,7 +147,28 @@ Route::middleware(['auth', 'rol.prefijo:admin'])
         Route::post('/ia-medica-predecir', [IaMedicaController::class, 'predecir'])
             ->name('ia-medica-predecir');
 
-        // Usuarios
+        // Turnos
+        Route::resource('turnos', TurnoController::class);
+
+Route::get('/prediccion-costos', [\App\Http\Controllers\PrediccionCostosController::class, 'index'])->name('prediccion-costos');
+  
+Route::get('/series-historicas', [\App\Http\Controllers\Api\SeriesHistoricasController::class, 'index'])->name('series-historicas');
+
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Cuentas del personal: SOPORTE (mínimo privilegio)
+|--------------------------------------------------------------------------
+| Alta de usuarios, rol, PIN, especialidades y turnos asignados. Se separó del
+| administrador del hospital para que quien opera finanzas e inventario no pueda
+| darse accesos a sí mismo. Los nombres de ruta (admin.users.*) no cambian.
+*/
+Route::middleware(['auth', 'permission:usuarios.ver'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
         // Usuarios
         Route::get('users/reporte-pdf', [UserController::class, 'reportePdf'])
          ->name('users.reporte-pdf');
@@ -153,12 +177,6 @@ Route::middleware(['auth', 'rol.prefijo:admin'])
 
          Route::post('users/{user}/regenerar-pin', [UserController::class, 'regenerarPin'])
           ->name('users.regenerar-pin');
-
-        // Roles y permisos
-        Route::resource('roles', RoleController::class);
-
-        // Turnos
-        Route::resource('turnos', TurnoController::class);
 
         // Asignaciones de turnos por usuario
         Route::get('users/{user}/turnos', [AsignacionTurnoController::class, 'index'])
@@ -181,12 +199,14 @@ Route::middleware(['auth', 'rol.prefijo:admin'])
             ->name('users.especialidades.quitar');
         Route::post('users/{user}/especialidades/{pivotId}/principal', [UserController::class, 'marcarPrincipal'])
             ->name('users.especialidades.principal');
+    });
 
-Route::get('/prediccion-costos', [\App\Http\Controllers\PrediccionCostosController::class, 'index'])->name('prediccion-costos');
-  
-Route::get('/series-historicas', [\App\Http\Controllers\Api\SeriesHistoricasController::class, 'index'])->name('series-historicas');
-
-});
+Route::middleware(['auth', 'permission:roles.ver'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::resource('roles', RoleController::class);
+    });
 
 /*
 |--------------------------------------------------------------------------
@@ -547,8 +567,8 @@ Route::middleware(['auth', 'permission:dispositivos.ver'])
         Route::get('/', [DispositivoController::class, 'index'])->name('index');
         Route::get('/{dispositivo}', [DispositivoController::class, 'show'])->name('show');
 
-        // Solo admin (acepta admin, administrador, admin general...)
-        Route::middleware('rol.prefijo:admin')->group(function () {
+        // Solo Soporte gestiona la confianza de los dispositivos
+        Route::middleware('role:soporte')->group(function () {
             Route::post('/{dispositivo}/confiar', [DispositivoController::class, 'confiar'])->name('confiar');
             Route::post('/{dispositivo}/reactivar', [DispositivoController::class, 'reactivar'])->name('reactivar');
             Route::delete('/{dispositivo}', [DispositivoController::class, 'destroy'])->name('destroy');
@@ -612,10 +632,10 @@ Route::middleware(['auth', 'permission:alertas.ver'])
 
 /*
 |--------------------------------------------------------------------------
-| Módulo de Auditoría (acepta admin, administrador, admin general...)
+| Módulo de Auditoría: administrador (supervisa, incluso a Soporte) y soporte
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'rol.prefijo:admin'])
+Route::middleware(['auth', 'permission:auditoria.ver'])
     ->prefix('auditoria')
     ->name('auditoria.')
     ->group(function () {

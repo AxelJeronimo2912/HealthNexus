@@ -62,10 +62,10 @@ class RoleAccessTest extends TestCase
         $this->assertDatabaseHas('roles', ['name' => 'farmacia']);
     }
 
-    public function test_administrador_puede_listar_roles(): void
+    public function test_soporte_puede_listar_roles(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $this->actingAs($admin)
             ->get(route('admin.roles.index'))
@@ -73,10 +73,10 @@ class RoleAccessTest extends TestCase
             ->assertViewHas('roles');
     }
 
-    public function test_administrador_puede_crear_rol_con_permisos(): void
+    public function test_soporte_puede_crear_rol_con_permisos(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $this->actingAs($admin)
             ->post(route('admin.roles.store'), [
@@ -92,10 +92,10 @@ class RoleAccessTest extends TestCase
         $this->assertTrue($rol->hasPermissionTo('pacientes.ver'));
     }
 
-    public function test_administrador_puede_actualizar_rol(): void
+    public function test_soporte_puede_actualizar_rol(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $rol = Role::create([
             'name' => 'auxiliar',
@@ -115,7 +115,7 @@ class RoleAccessTest extends TestCase
     public function test_no_puede_eliminar_rol_base(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $rol = Role::findByName('medico');
 
@@ -129,7 +129,7 @@ class RoleAccessTest extends TestCase
     public function test_no_puede_eliminar_rol_con_usuarios(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $rol = Role::create([
             'name' => 'temporal',
@@ -149,7 +149,7 @@ class RoleAccessTest extends TestCase
     public function test_rechaza_nombre_duplicado(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('administrador');
+        $admin->assignRole('soporte');
 
         $this->actingAs($admin)
             ->post(route('admin.roles.store'), ['name' => 'medico'])

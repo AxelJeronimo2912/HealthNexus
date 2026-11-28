@@ -22,6 +22,8 @@ class Navegacion
             str_starts_with($rol, 'enferm') => route('enfermeria.dashboard'),
             str_starts_with($rol, 'farmac') => route('farmacia.dashboard'),
             str_starts_with($rol, 'laborator') || str_starts_with($rol, 'quimic') => route('laboratorio.dashboard'),
+            // Soporte no tiene tablero del hospital: entra directo a las cuentas del personal
+            $rol === 'soporte' => route('admin.users.index'),
             default => route('dashboard'),
         };
     }
