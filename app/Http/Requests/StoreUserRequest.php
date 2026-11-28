@@ -12,7 +12,8 @@ class StoreUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasRole('administrador');
+        // Cuentas del personal: solo quien tiene el permiso técnico (rol Soporte)
+        return $this->user()->can('usuarios.ver');
     }
 
     public function rules(): array

@@ -11,7 +11,8 @@ class UpdateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasRole('administrador');
+        // Cuentas del personal: solo quien tiene el permiso técnico (rol Soporte)
+        return $this->user()->can('usuarios.ver');
     }
 
     public function rules(): array
@@ -82,6 +83,24 @@ class UpdateUserRequest extends FormRequest
     public function after(): array
     {
         return [
+            // Mínimo privilegio: nadie cambia su propio rol ni desactiva su propia cuenta.
+            // Otra persona de Soporte tiene que hacerlo, y el cambio queda en la bitácora.
+            function (Validator $validator) {
+                $editado = $this->route('user');
+
+                if (! $editado || ! $editado->is($this->user())) {
+                    return;
+                }
+
+                if ($this->filled('role') && $this->input('role') !== $editado->getRoleNames()->first()) {
+                    $validator->errors()->add('role', 'No puedes cambiar tu propio rol. Pídeselo a otra persona de Soporte.');
+                }
+
+                // El controlador toma la casilla ausente como "inactivo", así que se revisa igual
+                if (! $this->boolean('activo')) {
+                    $validator->errors()->add('activo', 'No puedes desactivar tu propia cuenta.');
+                }
+            },
             function (Validator $validator) {
                 /** @var \App\Models\User|null $user */
                 $user = $this->route('user');

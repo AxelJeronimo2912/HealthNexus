@@ -57,9 +57,9 @@ class ReportePersonalTest extends TestCase
      |  REPORTE DE COLABORADORES — endpoint
      ============================================================ */
 
-    public function test_administrador_descarga_el_reporte_de_colaboradores_en_pdf(): void
+    public function test_soporte_descarga_el_reporte_de_colaboradores_en_pdf(): void
     {
-        $admin = $this->crearUsuarioConRol('administrador');
+        $admin = $this->crearUsuarioConRol('soporte');
         $this->crearMedico();
 
         $response = $this->actingAs($admin)->get(route('admin.users.reporte-pdf'));
@@ -78,7 +78,7 @@ class ReportePersonalTest extends TestCase
 
     public function test_el_reporte_envia_los_totales_correctos_a_la_plantilla(): void
     {
-        $admin = $this->crearUsuarioConRol('administrador');   // activo
+        $admin = $this->crearUsuarioConRol('soporte');   // activo
         $this->crearMedico();                                  // activo
         $this->crearMedico(['activo' => false]);               // inactivo
 

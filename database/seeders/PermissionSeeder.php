@@ -17,6 +17,7 @@ class PermissionSeeder extends Seeder
             'especialidades.ver',
             'citas.ver',
             'turnos.ver',
+            'turnos.gestionar',
             'camas.ver',
             'cuentas.ver',
 

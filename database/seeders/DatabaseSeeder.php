@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             RolePermissionSeeder::class,       
             AdminUserSeeder::class,
+            SoporteUserSeeder::class,
             EstadosMunicipiosSeeder::class,
             DiagnosticoSeeder::class,
             TurnoSeeder::class,

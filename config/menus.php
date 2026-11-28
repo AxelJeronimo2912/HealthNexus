@@ -28,6 +28,7 @@ return [
                 ['permiso' => 'especialidades.ver', 'label' => 'Especialidades', 'icono' => 'academic-cap', 'ruta' => 'especialidades.index'],
                 ['permiso' => 'citas.ver', 'label' => 'Citas', 'icono' => 'calendar-days', 'ruta' => 'citas.index'],
                 ['permiso' => 'turnos.ver',         'label' => 'Turnos',         'icono' => 'clock',                    'ruta' => 'admin.turnos.index'],
+                ['permiso' => 'turnos.gestionar',   'label' => 'Administrar turnos', 'icono' => 'clock',                'ruta' => 'admin.turnos.index'],
                 ['permiso' => 'camas.ver',          'label' => 'Camas',          'icono' => 'home-modern',              'ruta' => 'camas.index'],
                 ['permiso' => 'estudios.ver', 'label' => 'Estudios Lab/Imagen', 'icono' => 'beaker', 'ruta' => 'estudios.index'],
                 ['permiso' => 'cuentas.ver',        'label' => 'Cuentas por cobrar', 'icono' => 'banknotes', 'ruta' => 'cuentas.index'],
@@ -78,6 +79,7 @@ return [
             'items' => [
                 ['permiso' => 'usuarios.ver',     'label' => 'Usuarios',             'icono' => 'users',                   'ruta' => 'admin.users.index'],
                 ['permiso' => 'roles.ver',        'label' => 'Roles y Permisos',     'icono' => 'shield-check',            'ruta' => 'admin.roles.index'],
+                ['permiso' => 'dispositivos.ver', 'label' => 'Dispositivos',         'icono' => 'device-phone-mobile',     'ruta' => 'dispositivos.index'],
                 ['permiso' => 'auditoria.ver', 'label' => 'Auditoría', 'icono' => 'clipboard-document-list', 'ruta' => 'auditoria.index'],
                 ['permiso' => 'asistente.ver', 'label' => 'Asistente IA', 'icono' => 'sparkles', 'ruta' => 'asistente.index'],                ['permiso' => 'alertas.ver',      'label' => 'Alertas Inteligentes', 'icono' => 'bell-alert',              'ruta' => '#'],
             ],

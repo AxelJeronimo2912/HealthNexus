@@ -4,16 +4,14 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Los permisos del rol los define RolePermissionSeeder (sin los técnicos, que son de Soporte)
         $rolAdmin = Role::firstOrCreate(['name' => 'administrador']);
-
-        $rolAdmin->syncPermissions(Permission::all());   
 
         $admin = User::firstOrCreate(
             ['email' => 'admin@healthnexus.com'],

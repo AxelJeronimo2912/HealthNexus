@@ -14,7 +14,9 @@ class RoleSeeder extends Seeder
             'medico',
             'enfermeria',
             'farmacia',
-            'laboratorio', 
+            'laboratorio',
+            // Soporte: administra cuentas, roles y dispositivos; no opera el hospital (mínimo privilegio)
+            'soporte',
         ];
 
         foreach ($roles as $nombre) {

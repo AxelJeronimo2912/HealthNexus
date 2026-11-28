@@ -12,6 +12,9 @@ use Spatie\Permission\Models\Role;
 
 class RoleController extends Controller
 {
+    /** Roles que usa el sistema por nombre: no se eliminan ni se renombran. */
+    private const ROLES_BASE = ['administrador', 'medico', 'enfermeria', 'farmacia', 'laboratorio', 'soporte'];
+
     public function index(): View
     {
         $roles = Role::withCount('users')
@@ -76,6 +79,16 @@ class RoleController extends Controller
             'name.unique' => 'Ya existe un rol con ese nombre.',
         ]);
 
+        // Mínimo privilegio: nadie modifica el rol que él mismo tiene (no puede ampliarse sus permisos)
+        if ($request->user()->hasRole($role->name)) {
+            return back()->withInput()->with('error', 'No puedes modificar tu propio rol. Pídeselo a otra persona de Soporte.');
+        }
+
+        // Los roles base conservan su nombre: el sistema los busca por nombre
+        if (in_array($role->name, self::ROLES_BASE, true) && strtolower($data['name']) !== $role->name) {
+            return back()->withInput()->with('error', 'No puedes renombrar un rol base del sistema.');
+        }
+
         $role->update(['name' => strtolower($data['name'])]);
         $role->syncPermissions($data['permissions'] ?? []);
 
@@ -86,7 +99,7 @@ class RoleController extends Controller
     public function destroy(Role $role): RedirectResponse
     {
         // Evita eliminar roles base del sistema
-        if (in_array($role->name, ['administrador', 'medico', 'enfermeria', 'farmacia'])) {
+        if (in_array($role->name, self::ROLES_BASE, true)) {
             return back()->with('error', 'No puedes eliminar un rol base del sistema.');
         }
 
