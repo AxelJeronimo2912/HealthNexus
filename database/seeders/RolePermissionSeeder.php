@@ -14,8 +14,11 @@ class RolePermissionSeeder extends Seeder
      */
     public const PERMISOS_TECNICOS = ['usuarios.ver', 'roles.ver', 'dispositivos.ver'];
 
-    /** Soporte: lo técnico y la bitácora; nada clínico, financiero ni de inventario. */
-    public const PERMISOS_SOPORTE = ['usuarios.ver', 'roles.ver', 'dispositivos.ver', 'auditoria.ver'];
+    /**
+     * Soporte: lo técnico, la bitácora, el asistente de IA y las alertas inteligentes.
+     * El asistente solo le ofrece las herramientas de sus permisos (personal y estadísticas).
+     */
+    public const PERMISOS_SOPORTE = ['usuarios.ver', 'roles.ver', 'dispositivos.ver', 'auditoria.ver', 'asistente.ver', 'alertas.ver'];
 
     public function run(): void
     {

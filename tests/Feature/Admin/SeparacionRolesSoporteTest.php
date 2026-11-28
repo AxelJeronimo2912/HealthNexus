@@ -50,7 +50,18 @@ class SeparacionRolesSoporteTest extends TestCase
     {
         $permisos = Role::findByName('soporte')->permissions->pluck('name')->sort()->values()->all();
 
-        $this->assertSame(['auditoria.ver', 'dispositivos.ver', 'roles.ver', 'usuarios.ver'], $permisos);
+        $this->assertSame(
+            ['alertas.ver', 'asistente.ver', 'auditoria.ver', 'dispositivos.ver', 'roles.ver', 'usuarios.ver'],
+            $permisos
+        );
+    }
+
+    public function test_soporte_usa_el_asistente_y_las_alertas(): void
+    {
+        $soporte = $this->crearUsuarioConRol('soporte');
+
+        $this->actingAs($soporte)->get(route('asistente.index'))->assertOk();
+        $this->actingAs($soporte)->get(route('alertas.index'))->assertOk();
     }
 
     /* ---------------- Administrador ---------------- */
@@ -113,7 +124,10 @@ class SeparacionRolesSoporteTest extends TestCase
         $menuSoporte = $etiquetas($this->crearUsuarioConRol('soporte'));
         $menuAdmin = $etiquetas($this->crearUsuarioConRol('administrador'));
 
-        $this->assertSame(['Usuarios', 'Roles y permisos', 'Dispositivos', 'Auditoría'], $menuSoporte);
+        $this->assertSame(
+            ['Usuarios', 'Roles y permisos', 'Dispositivos', 'Auditoría', 'Asistente IA', 'Alertas inteligentes'],
+            $menuSoporte
+        );
 
         $this->assertNotContains('Usuarios', $menuAdmin);
         $this->assertNotContains('Roles y permisos', $menuAdmin);
