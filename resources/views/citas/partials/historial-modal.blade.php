@@ -22,6 +22,7 @@
                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>
         </div>
+
         <div class="w-full sm:w-[200px]">
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Estado</label>
             <select id="filtro-estado" name="estado"
@@ -33,7 +34,24 @@
                 <option value="no_asistio" @selected(request('estado') == 'no_asistio')>No asistió</option>
             </select>
         </div>
-        <div class="w-full sm:w-auto {{ request('buscar') || request('estado') ? '' : 'hidden' }}"
+
+        @if (auth()->user()->hasRole('administrador') && isset($medicos))
+            <div class="w-full sm:w-[220px]">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Médico</label>
+                <select id="filtro-medico" name="medico_id"
+                    class="w-full border-slate-200 rounded-xl text-sm focus:ring-brand-500 focus:border-brand-500 py-2.5 pl-3 pr-8 shadow-sm">
+                    <option value="">Todos los médicos</option>
+                    @foreach ($medicos as $medico)
+                        <option value="{{ $medico->id }}" @selected(request('medico_id') == $medico->id)>
+                            {{-- Respaldo: nombre_completo -> name -> email --}}
+                            {{ $medico->nombre_completo ?: $medico->name ?? $medico->email }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
+        <div class="w-full sm:w-auto {{ request('buscar') || request('estado') || request('medico_id') ? '' : 'hidden' }}"
             id="contenedor-btn-limpiar">
             <button type="button" onclick="limpiarFiltrosHistorial()"
                 class="w-full sm:w-auto px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-100 transition-colors flex items-center justify-center gap-2 shadow-sm h-[42px]">
