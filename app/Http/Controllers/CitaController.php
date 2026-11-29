@@ -199,7 +199,7 @@ class CitaController extends Controller
         });
     }
 
-    public function historial(Request $request)
+           public function historial(Request $request)
     {
         $user = auth()->user();
 
@@ -211,6 +211,10 @@ class CitaController extends Controller
             $query->where('medico_id', $user->id);
         }
 
+        if ($user->hasRole('administrador') && $request->filled('medico_id')) {
+            $query->where('medico_id', $request->medico_id);
+        }
+
         if ($request->filled('paciente_id')) {
             $query->where('paciente_id', $request->paciente_id);
         }
@@ -219,8 +223,9 @@ class CitaController extends Controller
             $buscar = $request->buscar;
             $query->whereHas('paciente', function ($q) use ($buscar) {
                 $q->where('nombre', 'like', "%{$buscar}%")
-                  ->orWhere('apellido', 'like', "%{$buscar}%")
-                  ->orWhereRaw("CONCAT(nombre, ' ', apellido) LIKE ?", ["%{$buscar}%"]);
+                  ->orWhere('apellido_paterno', 'like', "%{$buscar}%")
+                  ->orWhere('apellido_materno', 'like', "%{$buscar}%")
+                  ->orWhereRaw("CONCAT(nombre, ' ', apellido_paterno, ' ', apellido_materno) LIKE ?", ["%{$buscar}%"]);
             });
         }
 
@@ -230,11 +235,22 @@ class CitaController extends Controller
 
         $historial = $query->paginate(15)->withQueryString();
 
+        $medicos = collect(); 
+        if ($user->hasRole('administrador')) {
+            $medicos = \App\Models\User::whereHas('roles', function ($q) {
+                $q->where('name', 'like', '%medic%')
+                  ->orWhere('name', 'like', '%doctor%')
+                  ->orWhere('name', 'like', '%médic%');
+            })
+            ->orderByRaw('COALESCE(nombre, name) ASC')
+            ->get();
+        }
+
         if ($request->ajax()) {
             return view('citas.partials.tabla-historial', compact('historial'))->render();
         }
 
-        return view('citas.partials.historial-modal', compact('historial'));
+        return view('citas.partials.historial-modal', compact('historial', 'medicos'));
     }
     /**
      * Generar reporte operativo en PDF de las citas de una fecha específica.

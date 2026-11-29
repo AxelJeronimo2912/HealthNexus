@@ -396,4 +396,87 @@ class CitaTest extends TestCase
 
         $this->assertDatabaseHas('citas', ['id' => $cita->id]);
     }
+
+     public function test_administrador_recibe_lista_de_medicos_en_el_modal_de_historial(): void
+    {
+        $response = $this->actingAs($this->admin)
+            ->get(route('citas.historial'));
+
+        $response->assertStatus(200);
+        
+        $response->assertViewHas('medicos');
+        
+        $medicos = $response->viewData('medicos');
+        $this->assertTrue($medicos->contains('id', $this->medico->id));
+        $this->assertTrue($medicos->contains('id', $this->otroMedico->id));
+    }
+
+    public function test_administrador_puede_filtrar_historial_por_medico(): void
+    {
+        $citaMedico1 = $this->crearCita($this->medico, $this->paciente, ['estado' => 'atendida']);
+        
+        $paciente2 = $this->crearPaciente(['curp' => strtoupper(Str::random(18))]);
+        $citaMedico2 = $this->crearCita($this->otroMedico, $paciente2, ['estado' => 'atendida']);
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('citas.historial', ['medico_id' => $this->medico->id]));
+
+        $response->assertStatus(200);
+
+        $historial = $response->viewData('historial');
+
+        $this->assertCount(1, $historial);
+        $this->assertEquals($citaMedico1->id, $historial->first()->id);
+        $this->assertEquals($this->medico->id, $historial->first()->medico_id);
+    }
+
+    public function test_medico_no_recibe_lista_de_medicos_en_el_modal(): void
+    {
+        $response = $this->actingAs($this->medico)
+            ->get(route('citas.historial'));
+
+        $response->assertStatus(200);
+
+        $response->assertViewHas('medicos');
+        $medicos = $response->viewData('medicos');
+        
+        $this->assertTrue($medicos->isEmpty(), 'El médico no debería recibir la lista completa de médicos.');
+    }
+
+    public function test_medico_no_puede_filtrar_por_otro_medico_aunque_envie_el_parametro(): void
+    {
+        $citaOtroMedico = $this->crearCita($this->otroMedico, $this->paciente, ['estado' => 'atendida']);
+        
+        $paciente2 = $this->crearPaciente(['curp' => strtoupper(Str::random(18))]);
+        $citaPropia = $this->crearCita($this->medico, $paciente2, ['estado' => 'atendida']);
+
+        $response = $this->actingAs($this->medico)
+            ->get(route('citas.historial', ['medico_id' => $this->otroMedico->id]));
+
+        $response->assertStatus(200);
+
+        $historial = $response->viewData('historial');
+
+        $this->assertCount(1, $historial);
+        $this->assertEquals($citaPropia->id, $historial->first()->id);
+        $this->assertEquals($this->medico->id, $historial->first()->medico_id);
+    }
+
+    public function test_filtro_por_medico_en_peticion_ajax_devuelve_solo_la_tabla(): void
+    {
+        $this->crearCita($this->medico, $this->paciente, ['estado' => 'atendida']);
+        
+        $response = $this->actingAs($this->admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('citas.historial', ['medico_id' => $this->medico->id]));
+
+        $response->assertStatus(200);
+
+        $response->assertDontSee('Historial de Citas'); 
+        $response->assertSee('Paciente'); 
+        $response->assertSee($this->medico->nombre_completo);
+    }
 }
+
+
+

@@ -13,12 +13,13 @@
                     </a>
                 @endcan
                 <a href="{{ route('citas.reporte-pdf', ['fecha' => $fecha->format('Y-m-d')]) }}"
-    class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center shadow-sm transition-all">
-    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-    </svg>
-    Exportar PDF
-</a>
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center shadow-sm transition-all">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Exportar PDF
+                </a>
                 <button type="button" onclick="abrirModalHistorial()"
                     class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold flex items-center shadow-sm transition-all">
                     <x-heroicon-o-clock class="w-4 h-4 mr-1.5 stroke-2" />
@@ -31,7 +32,8 @@
     <div class="py-8 max-w-7xl mx-auto sm:px-6 lg:px-8">
 
         {{-- Navegación de fecha --}}
-        <div class="flex justify-between items-center mb-6 bg-white p-4 rounded-2xl ring-1 ring-slate-200/70 shadow-card">
+        <div
+            class="flex justify-between items-center mb-6 bg-white p-4 rounded-2xl ring-1 ring-slate-200/70 shadow-card">
             <a href="{{ route('citas.index', ['fecha' => $fecha->copy()->subDay()->format('Y-m-d')]) }}"
                 class="px-3.5 py-2 bg-slate-50 hover:bg-accent-50 hover:text-accent-700 rounded-xl text-xs font-semibold text-slate-600 transition-all">
                 ← Día anterior
@@ -93,16 +95,14 @@
                         <th class="px-5 py-3.5 text-left text-xs font-bold text-slate-400 uppercase tracking-wider">
                             Triage</th>
                         @if (auth()->user()->hasRole('administrador'))
-                            <th
-                                class="px-5 py-3.5 text-left text-xs font-bold text-slate-400 uppercase tracking-wider">
+                            <th class="px-5 py-3.5 text-left text-xs font-bold text-slate-400 uppercase tracking-wider">
                                 Médico</th>
                         @endif
                         <th class="px-5 py-3.5 text-left text-xs font-bold text-slate-400 uppercase tracking-wider">
                             Duración</th>
                         <th class="px-5 py-3.5 text-left text-xs font-bold text-slate-400 uppercase tracking-wider">
                             Estado</th>
-                        <th
-                            class="px-5 py-3.5 text-right text-xs font-bold text-slate-400 uppercase tracking-wider">
+                        <th class="px-5 py-3.5 text-right text-xs font-bold text-slate-400 uppercase tracking-wider">
                             Acciones</th>
                     </tr>
                 </thead>
@@ -167,7 +167,6 @@
     </div>
 
     {{-- Contenedor del modal de historial (se carga por AJAX) --}}
-    {{-- AQUI ESTA LA MAGIA: Quitamos la limitacion de overflow para que no se corten los filtros --}}
     <div id="modal-historial"
         class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm overflow-y-auto overflow-x-hidden">
         <div class="flex min-h-screen items-center justify-center p-4 sm:p-6">
@@ -189,8 +188,7 @@
             document.getElementById('modal-historial-content').innerHTML =
                 '<div class="p-10 text-center text-slate-400"><svg class="animate-spin h-6 w-6 mx-auto text-brand-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg></div>';
 
-            // 🔴 AQUÍ ESTÁ EL CAMBIO: Quitamos el header X-Requested-With para que el controlador
-            // nos devuelva el modal completo (con filtros) la primera vez.
+            // Petición sin cabecera AJAX para obtener el HTML completo del modal (incluyendo filtros)
             fetch('{{ route('citas.historial') }}')
                 .then(r => r.text())
                 .then(html => {
@@ -207,7 +205,6 @@
         }
 
         document.getElementById('modal-historial').addEventListener('click', function(e) {
-            // Si el clic fue directamente en el fondo oscuro (no en el contenido blanco)
             if (e.target === this || e.target.parentElement === this) cerrarModalHistorial();
         });
 
@@ -218,7 +215,7 @@
         // ---------- FILTRADO EN TIEMPO REAL DEL HISTORIAL ----------
         let timeoutHistorial;
 
-        // Escuchamos lo que se escribe en cualquier input del documento
+        // Escuchamos lo que se escribe en el input de búsqueda
         document.addEventListener('input', function(e) {
             if (e.target && e.target.id === 'filtro-buscar') {
                 clearTimeout(timeoutHistorial);
@@ -226,9 +223,9 @@
             }
         });
 
-        // Escuchamos cuando se cambia el valor de cualquier select del documento
+        // Escuchamos cambios en los SELECTs (Estado y Médico)
         document.addEventListener('change', function(e) {
-            if (e.target && e.target.id === 'filtro-estado') {
+            if (e.target && (e.target.id === 'filtro-estado' || e.target.id === 'filtro-medico')) {
                 filtrarHistorial();
             }
         });
@@ -236,6 +233,7 @@
         function filtrarHistorial() {
             const inputBuscar = document.getElementById('filtro-buscar');
             const selectEstado = document.getElementById('filtro-estado');
+            const selectMedico = document.getElementById('filtro-medico');
             const contenedorResultados = document.getElementById('resultados-historial');
             const btnLimpiar = document.getElementById('contenedor-btn-limpiar');
 
@@ -243,12 +241,16 @@
 
             const buscar = inputBuscar.value;
             const estado = selectEstado.value;
+            const medicoId = selectMedico ? selectMedico.value : '';
+
             const url = new URL('{{ route('citas.historial') }}');
 
             if (buscar) url.searchParams.set('buscar', buscar);
             if (estado) url.searchParams.set('estado', estado);
+            if (medicoId) url.searchParams.set('medico_id', medicoId);
 
-            if (buscar || estado) {
+            // Mostrar u ocultar el botón de limpiar
+            if (buscar || estado || medicoId) {
                 btnLimpiar.classList.remove('hidden');
             } else {
                 btnLimpiar.classList.add('hidden');
@@ -275,8 +277,12 @@
         window.limpiarFiltrosHistorial = function() {
             const inputBuscar = document.getElementById('filtro-buscar');
             const selectEstado = document.getElementById('filtro-estado');
+            const selectMedico = document.getElementById('filtro-medico'); // 👈 NUEVO
+
             if (inputBuscar) inputBuscar.value = '';
             if (selectEstado) selectEstado.value = '';
+            if (selectMedico) selectMedico.value = ''; // 👈 NUEVO
+
             filtrarHistorial();
         };
     </script>
