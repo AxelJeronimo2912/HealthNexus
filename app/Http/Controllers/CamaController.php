@@ -15,60 +15,58 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class CamaController extends Controller
 {
-    public function index(Request $request): View
-    {
-        $busqueda     = $request->input('buscar');
-        $filtroEstado = $request->input('estado');
+   public function index(Request $request): View
+{
+    $busqueda     = $request->input('buscar');
+    $filtroEstado = $request->input('estado');
 
-        // 🔧 Auto-reparación: cierra asignaciones huérfanas
-        // (camas en 'disponible' con asignación activa en pivote).
-        $this->limpiarAsignacionesHuerfanas();
 
-        $camas = Cama::query()
-            ->with([
-                // Asignación activa (o null) + su paciente
-                'pacienteActual.paciente',
+    $camas = Cama::query()
+        ->with([
+            'pacienteActual.paciente',
+            'pacienteActual.paciente.signosVitales' => function ($q) {
+                $q->latest()->limit(1);
+            },
+        ])
+        ->when($busqueda, function ($q) use ($busqueda) {
+            $q->where(function ($query) use ($busqueda) {
+                $query->where('codigo', 'like', "%{$busqueda}%")
+                    ->orWhere('habitacion', 'like', "%{$busqueda}%")
+                    ->orWhere('area', 'like', "%{$busqueda}%");
+            });
+        })
+        ->when($filtroEstado, fn ($q) => $q->where('estado', $filtroEstado))
+        ->orderBy('area')
+        ->orderBy('piso')
+        ->orderBy('codigo')
+        ->paginate(50); 
 
-                // El signo vital MÁS RECIENTE del paciente asignado.
-                'pacienteActual.paciente.signosVitales' => function ($q) {
-                    $q->latest()->limit(1);
-                },
-            ])
-            ->when($busqueda, function ($q) use ($busqueda) {
-                $q->where(function ($query) use ($busqueda) {
-                    $query->where('codigo', 'like', "%{$busqueda}%")
-                        ->orWhere('habitacion', 'like', "%{$busqueda}%")
-                        ->orWhere('area', 'like', "%{$busqueda}%");
-                });
-            })
-            ->when($filtroEstado, fn ($q) => $q->where('estado', $filtroEstado))
-            ->orderBy('area')
-            ->orderBy('piso')
-            ->orderBy('codigo')
-            ->get();
+    $statsRaw = Cama::selectRaw("
+        COUNT(*) as total,
+        SUM(CASE WHEN estado = 'disponible' THEN 1 ELSE 0 END) as disponibles,
+        SUM(CASE WHEN estado = 'ocupada' THEN 1 ELSE 0 END) as ocupadas,
+        SUM(CASE WHEN estado IN ('mantenimiento', 'fuera_servicio') THEN 1 ELSE 0 END) as mantenimiento
+    ")->first();
 
-        // Estadísticas rápidas
-        $stats = [
-            'total'         => Cama::count(),
-            'disponibles'   => Cama::where('estado', 'disponible')->count(),
-            'ocupadas'      => Cama::where('estado', 'ocupada')->count(),
-            'mantenimiento' => Cama::whereIn('estado', ['mantenimiento', 'fuera_servicio'])->count(),
-        ];
+    $stats = [
+        'total'         => $statsRaw->total,
+        'disponibles'   => $statsRaw->disponibles,
+        'ocupadas'      => $statsRaw->ocupadas,
+        'mantenimiento' => $statsRaw->mantenimiento,
+    ];
 
-        // Servicios activos para el formulario de camas
-        $servicios = Servicio::where('activo', true)
-            ->orderBy('nombre')
-            ->get();
+    $servicios = Servicio::where('activo', true)
+        ->orderBy('nombre')
+        ->get();
 
-        return view('camas.index', compact(
-            'camas',
-            'busqueda',
-            'filtroEstado',
-            'stats',
-            'servicios'
-        ));
-    }
-
+    return view('camas.index', compact(
+        'camas',
+        'busqueda',
+        'filtroEstado',
+        'stats',
+        'servicios'
+    ));
+}
     public function create(): View
     {
         $servicios = Servicio::where('activo', true)
