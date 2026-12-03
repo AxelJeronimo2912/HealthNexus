@@ -16,7 +16,9 @@ return [
     |
     */
 
-    'enabled' => env('TELESCOPE_ENABLED', true),
+    // Apagado por defecto en producción: Telescope guarda peticiones y excepciones en la
+    // base de datos, y ahí pueden quedar datos de pacientes. Se prende solo con TELESCOPE_ENABLED=true.
+    'enabled' => env('TELESCOPE_ENABLED', env('APP_ENV') !== 'production'),
 
     /*
     |--------------------------------------------------------------------------
