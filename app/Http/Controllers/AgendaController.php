@@ -8,10 +8,12 @@ use App\Models\Paciente;
 use App\Models\PacienteMedico;
 use App\Models\SignoVital;
 use App\Models\User;
+use App\Support\FechaDeFiltro;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use App\Models\Turno;
 use App\Models\Servicio;
@@ -23,9 +25,7 @@ class AgendaController extends Controller
     $esAdmin = $user->hasRole('administrador');
     $esMedico = $this->esMedico($user);
 
-    $fecha = $request->filled('fecha')
-        ? Carbon::parse($request->fecha)
-        : Carbon::today();
+    $fecha = FechaDeFiltro::leer($request->input('fecha'), Carbon::today());
 
     $inicioSemana = $fecha->copy()->startOfWeek(Carbon::MONDAY);
     $finSemana = $fecha->copy()->endOfWeek(Carbon::SUNDAY);
@@ -54,13 +54,8 @@ class AgendaController extends Controller
     ];
 
     // ==================== PACIENTES ====================
-    $pacientesQuery = Paciente::whereHas('signosVitales', function ($q) {
-            $q->whereIn('id', function ($sub) {
-                $sub->selectRaw('MAX(id)')
-                    ->from('signos_vitales')
-                    ->groupBy('paciente_id');
-            });
-        })
+    // Pacientes con al menos un signo vital (antes: id IN (MAX(id) GROUP BY paciente_id), equivalente y más lento).
+    $pacientesQuery = Paciente::whereHas('signosVitales')
         ->whereDoesntHave('citas', function ($q) {
             $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
         })
@@ -69,7 +64,7 @@ class AgendaController extends Controller
         })
         ->with([
             'medicoAsignado.medico',
-            'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+            'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
         ])
         ->orderBy('apellido_paterno');
 
@@ -125,24 +120,15 @@ $medicos = $esAdmin
     
     ));
 }
-    public function dia(Request $request): View
+    /**
+     * La vista agenda.dia no existe (la agenda diaria vive dentro de agenda.index):
+     * esta ruta respondía siempre 500. Ahora lleva a la agenda en esa fecha.
+     */
+    public function dia(Request $request): RedirectResponse
     {
-        $fecha = $request->filled('fecha')
-            ? Carbon::parse($request->fecha)
-            : Carbon::today();
+        $fecha = FechaDeFiltro::leer($request->input('fecha'), Carbon::today());
 
-        $user = auth()->user();
-
-        $query = Cita::with(['paciente', 'medico', 'turno', 'especialidad'])
-            ->whereDate('fecha_hora', $fecha);
-
-        if ($this->esMedico($user) && !$user->hasRole('administrador')) {
-            $query->where('medico_id', $user->id);
-        }
-
-        $citas = $query->orderBy('fecha_hora')->get();
-
-        return view('agenda.dia', compact('fecha', 'citas'));
+        return redirect()->route('agenda.index', ['fecha' => $fecha->toDateString()]);
     }
 
  public function create(Request $request): View
@@ -151,14 +137,8 @@ $medicos = $esAdmin
     $esAdmin = $user->hasRole('administrador');
     $esMedico = $this->esMedico($user);
 
-    $query = Paciente::whereHas('signosVitales', function ($q) {
-            // Solo pacientes con al menos un signo vital
-            $q->whereIn('id', function ($sub) {
-                $sub->selectRaw('MAX(id)')
-                    ->from('signos_vitales')
-                    ->groupBy('paciente_id');
-            });
-        })
+    // Solo pacientes con al menos un signo vital
+    $query = Paciente::whereHas('signosVitales')
         ->whereDoesntHave('citas', function ($q) {
             $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
         })
@@ -180,7 +160,7 @@ $medicos = $esAdmin
         })
         ->with([
             'medicoAsignado.medico',
-            'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+            'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
         ])
         ->orderBy('apellido_paterno');
 
@@ -445,15 +425,18 @@ $medicos = $esAdmin
         }
 
         return response()->json($final->values());
+    } catch (ValidationException $e) {
+        throw $e; // datos inválidos: 422 con el detalle, no un 500
     } catch (\Throwable $e) {
         \Log::error('Error en medicosDisponibles: ' . $e->getMessage(), [
             'file' => $e->getFile(),
             'line' => $e->getLine(),
         ]);
 
+        // El mensaje interno (puede traer SQL o rutas del servidor) se queda en el registro.
         return response()->json([
             'error'   => true,
-            'message' => $e->getMessage(),
+            'message' => 'No se pudieron consultar los médicos disponibles.',
         ], 500);
     }
 }
@@ -536,13 +519,8 @@ public function eventos(Request $request): JsonResponse
         $esAdmin = $user->hasRole('administrador');
         $esMedico = $this->esMedico($user);
 
-        $query = Paciente::whereHas('signosVitales', function ($q) {
-                $q->whereIn('id', function ($sub) {
-                    $sub->selectRaw('MAX(id)')
-                        ->from('signos_vitales')
-                        ->groupBy('paciente_id');
-                });
-            })
+        // Pacientes con al menos un signo vital.
+        $query = Paciente::whereHas('signosVitales')
             ->whereDoesntHave('citas', function ($q) {
                 $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
             })
@@ -551,7 +529,7 @@ public function eventos(Request $request): JsonResponse
             })
             ->with([
                 'medicoAsignado.medico',
-                'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+                'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
             ])
             ->orderBy('apellido_paterno');
 
@@ -569,7 +547,7 @@ public function eventos(Request $request): JsonResponse
             $pacientes->map(fn($p) => [
                 'id' => $p->id,
                 'nombre' => $p->nombre_completo,
-                'triage' => $p->signosVitales->first()?->triage,
+                'triage' => $p->ultimoSignoVital?->triage,
                 'medico_asignado' => $p->medicoAsignado?->medico?->nombre_completo,
                 'medico_asignado_id' => $p->medicoAsignado?->medico_id,
             ])
@@ -610,6 +588,8 @@ public function turnosDisponibles(Request $request): JsonResponse
             ->values();
 
         return response()->json($turnos);
+    } catch (ValidationException $e) {
+        throw $e; // datos inválidos: 422 con el detalle, no un 500
     } catch (\Throwable $e) {
         \Log::error('Error en turnosDisponibles: ' . $e->getMessage(), [
             'file' => $e->getFile(),
@@ -618,7 +598,7 @@ public function turnosDisponibles(Request $request): JsonResponse
 
         return response()->json([
             'error'   => true,
-            'message' => $e->getMessage(),
+            'message' => 'No se pudieron consultar los turnos.',
         ], 500);
     }
 }

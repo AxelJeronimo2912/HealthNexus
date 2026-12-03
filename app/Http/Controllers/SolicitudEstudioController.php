@@ -22,7 +22,7 @@ class SolicitudEstudioController extends Controller
         $servicioTipo = $request->input('tipo_servicio');
 
         $query = SolicitudEstudio::query()
-            ->with(['paciente', 'servicio', 'archivos'])
+            ->with(['paciente', 'servicio', 'archivos', 'medicoSolicita'])
             ->orderByDesc('created_at');
 
         if ($this->esMedico($user) && !$user->hasRole('administrador')) {

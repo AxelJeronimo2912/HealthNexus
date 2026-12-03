@@ -10,3 +10,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('alertas:generar')->hourly();
 Schedule::command('sla:generar --dias=30')->daily();
+// Telescope guarda entradas en la base de datos: se conservan solo 48 horas.
+Schedule::command('telescope:prune --hours=48')->daily();

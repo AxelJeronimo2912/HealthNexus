@@ -18,7 +18,7 @@ class PrediccionController extends Controller
 
     // Todos los medicamentos activos
     $medicamentos = Medicamento::where('activo', true)
-        ->with('lotes')
+        ->conStockCalculado()
         ->get();
 
     // Predicción de agotamiento

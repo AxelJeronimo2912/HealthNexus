@@ -174,10 +174,14 @@ class DwhService
      */
     public function correlaciones(): array
     {
-        $datos = SignoVital::whereNotNull('frecuencia_cardiaca')
-            ->whereNotNull('created_at')
-            ->with('paciente:id,fecha_nacimiento')
-            ->get(['id','paciente_id','frecuencia_cardiaca','triage','created_at']);
+        // Filas planas (sin modelos Eloquent): con decenas de miles de signos, hidratar
+        // un modelo y un paciente por fila tardaba segundos.
+        $datos = DB::table('signos_vitales')
+            ->leftJoin('pacientes', 'pacientes.id', '=', 'signos_vitales.paciente_id')
+            ->whereNotNull('signos_vitales.frecuencia_cardiaca')
+            ->whereNotNull('signos_vitales.created_at')
+            ->get(['signos_vitales.frecuencia_cardiaca', 'signos_vitales.triage', 'signos_vitales.created_at', 'pacientes.fecha_nacimiento']);
+        $hoy = now();
 
         if ($datos->count() < 3) {
             return [
@@ -198,7 +202,7 @@ class DwhService
             $fc = (float) $d->frecuencia_cardiaca;
             if ($fc <= 0) continue;
 
-            $horaArr[] = (float) $d->created_at->hour;
+            $horaArr[] = (float) substr((string) $d->created_at, 11, 2);
             $fcArr[]   = $fc;
 
             if ($d->triage && isset($mapaTriage[$d->triage])) {
@@ -207,7 +211,7 @@ class DwhService
                 $triageArr[] = null;
             }
 
-            $edad = $d->paciente?->edad;
+            $edad = $this->edadEnAnios($d->fecha_nacimiento, $hoy);
             $edadArr[] = $edad !== null ? (float) $edad : null;
         }
 
@@ -319,6 +323,25 @@ class DwhService
     }
 
     // ============ Helpers ============
+
+    /**
+     * Años cumplidos a partir de una fecha AAAA-MM-DD; igual que Carbon::age, sin crear objetos.
+     */
+    private function edadEnAnios(?string $fechaNacimiento, \Illuminate\Support\Carbon $hoy): ?int
+    {
+        if ($fechaNacimiento === null || $fechaNacimiento === '') {
+            return null;
+        }
+
+        [$anio, $mes, $dia] = array_map('intval', explode('-', substr($fechaNacimiento, 0, 10)));
+        $edad = $hoy->year - $anio;
+
+        if ($hoy->month < $mes || ($hoy->month === $mes && $hoy->day < $dia)) {
+            $edad--;
+        }
+
+        return $edad;
+    }
 
     private function percentil(array $ordenados, float $p): float
     {

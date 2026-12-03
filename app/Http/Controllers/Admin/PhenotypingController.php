@@ -7,6 +7,7 @@ use App\Models\Paciente;
 use App\Services\ClusteringService;
 use App\Services\PcaService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PhenotypingController extends Controller
@@ -34,7 +35,20 @@ class PhenotypingController extends Controller
         'azul'     => 1,
     ];
 
+    /** Minutos que se reutiliza el resultado: K-Means, codo y PCA tardan más de un segundo por petición. */
+    private const MINUTOS_CACHE = 10;
+
     public function data(): JsonResponse
+    {
+        $datos = Cache::remember('fenotipado:datos', now()->addMinutes(self::MINUTOS_CACHE), fn (): array => $this->calcular());
+
+        return response()->json($datos);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function calcular(): array
     {
         // 1. Traer pacientes con al menos 2 signos vitales en los últimos 90 días
         $pacientes = Paciente::where('activo', true)
@@ -50,9 +64,9 @@ class PhenotypingController extends Controller
             ->get();
 
         if ($pacientes->count() < 4) {
-            return response()->json([
+            return [
                 'error' => 'Datos insuficientes para fenotipado (mínimo 4 pacientes con 2+ signos vitales).',
-            ], 200);
+            ];
         }
 
         // 2. Construir vectores clínicos (8 dimensiones)
@@ -96,9 +110,9 @@ class PhenotypingController extends Controller
         }
 
         if (count($vectores) < 4) {
-            return response()->json([
+            return [
                 'error' => 'No hay suficientes pacientes con datos completos.',
-            ], 200);
+            ];
         }
 
         // 3. K-Means (K=4)
@@ -166,7 +180,7 @@ class PhenotypingController extends Controller
             ];
         }
 
-        return response()->json([
+        return [
             'kpis' => [
                 'silhouette'  => $resultado['silhouette'],
                 'inercia'     => round($resultado['inercia'], 2),
@@ -184,7 +198,7 @@ class PhenotypingController extends Controller
                 'scatter'  => $scatterPca,
             ],
             'variables' => $variables,
-        ]);
+        ];
     }
 
     private function stddev(array $valores): float

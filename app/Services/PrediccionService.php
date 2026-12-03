@@ -52,6 +52,32 @@ class PrediccionService
     }
 
     /**
+     * Los promedios simples de 7, 30 y 90 días con una sola consulta (mismo cálculo que promedioSimple).
+     *
+     * @return array{0: float, 1: float, 2: float}
+     */
+    private static function promediosSimples(Medicamento $med): array
+    {
+        $totales = MovimientoInventario::where('medicamento_id', $med->id)
+            ->where('tipo', 'salida')
+            ->where('created_at', '>=', now()->subDays(90))
+            ->selectRaw(
+                'SUM(CASE WHEN created_at >= ? THEN ABS(cantidad) ELSE 0 END) AS dias7, '
+                .'SUM(CASE WHEN created_at >= ? THEN ABS(cantidad) ELSE 0 END) AS dias30, '
+                .'SUM(ABS(cantidad)) AS dias90',
+                [now()->subDays(7), now()->subDays(30)]
+            )
+            ->toBase()
+            ->first();
+
+        return [
+            round(((float) ($totales->dias7 ?? 0)) / 7, 2),
+            round(((float) ($totales->dias30 ?? 0)) / 30, 2),
+            round(((float) ($totales->dias90 ?? 0)) / 90, 2),
+        ];
+    }
+
+    /**
      * Promedio móvil ponderado.
      * Más peso a los días recientes.
      */
@@ -139,12 +165,17 @@ class PrediccionService
      */
     public static function predecir(Medicamento $med, int $diasFuturo = 30): array
     {
+        // La misma predicción se pide varias veces por medicamento en una petición
+        // (agotamiento, consumo diario, detalle): once() la calcula una sola vez.
+        return once(fn (): array => self::calcularPrediccion($med, $diasFuturo));
+    }
+
+    private static function calcularPrediccion(Medicamento $med, int $diasFuturo): array
+    {
         $historial = self::historialConsumo($med, 90);
 
-        // Promedios
-        $prom7 = self::promedioSimple($med, 7);
-        $prom30 = self::promedioSimple($med, 30);
-        $prom90 = self::promedioSimple($med, 90);
+        // Promedios (7, 30 y 90 días en una sola consulta)
+        [$prom7, $prom30, $prom90] = self::promediosSimples($med);
 
         // Modelos
         $movilPonderado = self::promedioMovilPonderado($historial);
@@ -225,7 +256,6 @@ class PrediccionService
      */
     public static function prediccionAgotamiento(Medicamento $med): array
     {
-        $historial = self::historialConsumo($med, 30);
         $prediccion = self::predecir($med, 30);
 
         $stock = $med->stock_total_calculado;
@@ -292,18 +322,23 @@ class PrediccionService
      */
     public static function calcularTendencia(Medicamento $med, int $dias = 30): array
     {
-        $actual = MovimientoInventario::where('medicamento_id', $med->id)
-            ->where('tipo', 'salida')
-            ->where('created_at', '>=', now()->subDays($dias))
-            ->sum(DB::raw('ABS(cantidad)'));
+        // Periodo actual y anterior en una sola consulta.
+        $inicioActual = now()->subDays($dias);
+        $inicioAnterior = now()->subDays($dias * 2);
 
-        $anterior = MovimientoInventario::where('medicamento_id', $med->id)
+        $totales = MovimientoInventario::where('medicamento_id', $med->id)
             ->where('tipo', 'salida')
-            ->whereBetween('created_at', [
-                now()->subDays($dias * 2),
-                now()->subDays($dias),
-            ])
-            ->sum(DB::raw('ABS(cantidad)'));
+            ->where('created_at', '>=', $inicioAnterior)
+            ->selectRaw(
+                'SUM(CASE WHEN created_at >= ? THEN ABS(cantidad) ELSE 0 END) AS actual, '
+                .'SUM(CASE WHEN created_at BETWEEN ? AND ? THEN ABS(cantidad) ELSE 0 END) AS anterior',
+                [$inicioActual, $inicioAnterior, $inicioActual]
+            )
+            ->toBase()
+            ->first();
+
+        $actual = (float) ($totales->actual ?? 0);
+        $anterior = (float) ($totales->anterior ?? 0);
 
         $cambio = $anterior > 0
             ? round((($actual - $anterior) / $anterior) * 100, 1)

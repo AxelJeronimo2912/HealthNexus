@@ -14,7 +14,7 @@ class DashboardController extends Controller
     public function index(): View
     {
         $medicamentosBajos = Medicamento::where('activo', true)
-            ->with('lotes')
+            ->conStockCalculado()
             ->get()
             ->filter(fn($m) => $m->stock_total_calculado <= $m->stock_minimo)
             ->sortBy(fn($m) => $m->stock_total_calculado)

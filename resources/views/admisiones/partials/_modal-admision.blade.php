@@ -33,9 +33,9 @@
                 <div class="flex gap-2">
                     <select name="paciente_id" id="modal_paciente_id" required class="{{ $inputCls }} flex-1">
     <option value="">— Selecciona un paciente —</option>
-    @foreach (\App\Models\Paciente::with('signosVitales')->get() as $p)
+    @foreach ($pacientesModal as $p)
         @php
-            $signo = $p->signosVitales->first();
+            $signo = $p->ultimoSignoVital;
             $triageLabel = match ($signo?->triage) {
                 'rojo' => '🔴 Rojo',
                 'naranja' => '🟠 Naranja',

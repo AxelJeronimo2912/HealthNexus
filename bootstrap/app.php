@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         ]);
         $middleware->web(append: [
+        \Illuminate\Routing\Middleware\ThrottleRequests::class.':web',
+        \App\Http\Middleware\RechazarArreglosEnFiltros::class,
         \App\Http\Middleware\RegistrarAccesoMiddleware::class,
         \App\Http\Middleware\CabecerasSeguridad::class,
     ]);
