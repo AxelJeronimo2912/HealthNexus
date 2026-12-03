@@ -50,7 +50,7 @@
                     <option value="">— Selecciona un paciente —</option>
                     @foreach ($pacientes as $p)
                         @php
-                            $signo = $p->signosVitales()->latest()->first();
+                            $signo = $p->ultimoSignoVital;
                             $triageLabel = match ($signo?->triage) {
                                 'rojo' => '🔴 Rojo',
                                 'naranja' => '🟠 Naranja',

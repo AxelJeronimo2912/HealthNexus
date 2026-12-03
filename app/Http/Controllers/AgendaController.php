@@ -54,13 +54,8 @@ class AgendaController extends Controller
     ];
 
     // ==================== PACIENTES ====================
-    $pacientesQuery = Paciente::whereHas('signosVitales', function ($q) {
-            $q->whereIn('id', function ($sub) {
-                $sub->selectRaw('MAX(id)')
-                    ->from('signos_vitales')
-                    ->groupBy('paciente_id');
-            });
-        })
+    // Pacientes con al menos un signo vital (antes: id IN (MAX(id) GROUP BY paciente_id), equivalente y más lento).
+    $pacientesQuery = Paciente::whereHas('signosVitales')
         ->whereDoesntHave('citas', function ($q) {
             $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
         })
@@ -69,7 +64,7 @@ class AgendaController extends Controller
         })
         ->with([
             'medicoAsignado.medico',
-            'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+            'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
         ])
         ->orderBy('apellido_paterno');
 
@@ -151,14 +146,8 @@ $medicos = $esAdmin
     $esAdmin = $user->hasRole('administrador');
     $esMedico = $this->esMedico($user);
 
-    $query = Paciente::whereHas('signosVitales', function ($q) {
-            // Solo pacientes con al menos un signo vital
-            $q->whereIn('id', function ($sub) {
-                $sub->selectRaw('MAX(id)')
-                    ->from('signos_vitales')
-                    ->groupBy('paciente_id');
-            });
-        })
+    // Solo pacientes con al menos un signo vital
+    $query = Paciente::whereHas('signosVitales')
         ->whereDoesntHave('citas', function ($q) {
             $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
         })
@@ -180,7 +169,7 @@ $medicos = $esAdmin
         })
         ->with([
             'medicoAsignado.medico',
-            'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+            'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
         ])
         ->orderBy('apellido_paterno');
 
@@ -536,13 +525,8 @@ public function eventos(Request $request): JsonResponse
         $esAdmin = $user->hasRole('administrador');
         $esMedico = $this->esMedico($user);
 
-        $query = Paciente::whereHas('signosVitales', function ($q) {
-                $q->whereIn('id', function ($sub) {
-                    $sub->selectRaw('MAX(id)')
-                        ->from('signos_vitales')
-                        ->groupBy('paciente_id');
-                });
-            })
+        // Pacientes con al menos un signo vital.
+        $query = Paciente::whereHas('signosVitales')
             ->whereDoesntHave('citas', function ($q) {
                 $q->whereIn('estado', ['programada', 'confirmada', 'en_curso']);
             })
@@ -551,7 +535,7 @@ public function eventos(Request $request): JsonResponse
             })
             ->with([
                 'medicoAsignado.medico',
-                'signosVitales' => fn($q) => $q->orderByDesc('created_at')->limit(1),
+                'ultimoSignoVital', // último signo por fecha, con una consulta agrupada
             ])
             ->orderBy('apellido_paterno');
 
@@ -569,7 +553,7 @@ public function eventos(Request $request): JsonResponse
             $pacientes->map(fn($p) => [
                 'id' => $p->id,
                 'nombre' => $p->nombre_completo,
-                'triage' => $p->signosVitales->first()?->triage,
+                'triage' => $p->ultimoSignoVital?->triage,
                 'medico_asignado' => $p->medicoAsignado?->medico?->nombre_completo,
                 'medico_asignado_id' => $p->medicoAsignado?->medico_id,
             ])

@@ -76,6 +76,7 @@ class AdministracionMedicamentoController extends Controller
 
         $pacientes = Paciente::orderBy('apellido_paterno')->get();
         $medicamentos = Medicamento::where('activo', true)
+            ->conStockCalculado()
             ->orderBy('nombre')
             ->get();
 

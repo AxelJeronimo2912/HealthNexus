@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\Paciente;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,8 +25,12 @@ class AdmisionController extends Controller
         $filtroEstado = $request->input('estado');
         $buscar = $request->input('buscar');
 
+        // Rango del día en lugar de whereDate(): DATE(columna) impide usar el índice de fecha_hora_llegada.
+        $diaInicio = Carbon::parse($fecha)->startOfDay();
+        $diaFin = $diaInicio->copy()->endOfDay();
+
         $query = Admision::with(['paciente', 'medico', 'cama', 'hospitalDerivado'])
-            ->whereDate('fecha_hora_llegada', $fecha)
+            ->whereBetween('fecha_hora_llegada', [$diaInicio, $diaFin])
             ->orderByDesc('fecha_hora_llegada');
 
         if ($filtroEstado) {
@@ -50,10 +55,13 @@ class AdmisionController extends Controller
             'camas_ocupadas' => Cama::where('estado', 'ocupada')->count(),
             'medicos_activos' => User::whereHas('roles', fn($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%medic%']))
                 ->where('activo', true)->count(),
-            'en_espera' => Admision::where('estado', 'en_espera')->whereDate('fecha_hora_llegada', $fecha)->count(),
+            'en_espera' => Admision::where('estado', 'en_espera')->whereBetween('fecha_hora_llegada', [$diaInicio, $diaFin])->count(),
         ];
 
-        return view('admisiones.index', compact('admisiones', 'fecha', 'filtroEstado', 'buscar', 'disponibilidad'));
+        // Para el modal de nueva admisión: solo el último signo de cada paciente, no todo su historial.
+        $pacientesModal = Paciente::with('ultimoSignoVital')->get();
+
+        return view('admisiones.index', compact('admisiones', 'fecha', 'filtroEstado', 'buscar', 'disponibilidad', 'pacientesModal'));
     }
 
     public function create(): View

@@ -226,6 +226,7 @@ class NotaEnfermeriaController extends Controller
     public function getMedicamentos(Request $request)
     {
         $medicamentos = \App\Models\Medicamento::where('activo', true)
+            ->conStockCalculado()
             ->orderBy('nombre')
             ->get()
             ->map(function ($m) {

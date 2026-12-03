@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\Auditable;
 
@@ -86,6 +87,20 @@ class Medicamento extends Model
             ->where('fecha_caducidad', '>=', now())
             ->where('activo', true)
             ->orderBy('fecha_caducidad');
+    }
+
+    /**
+     * Calcula el stock vigente en la misma consulta (una subconsulta por fila),
+     * para listas de medicamentos que muestran stock_total_calculado: sin esto,
+     * cada medicamento hace su propia consulta a lotes.
+     */
+    public function scopeConStockCalculado(Builder $query): void
+    {
+        $query->withSum(['lotes as stock_calculado_sql' => function ($q) {
+            $q->where('cantidad_disponible', '>', 0)
+                ->where('fecha_caducidad', '>=', now())
+                ->where('activo', true);
+        }], 'cantidad_disponible');
     }
 
     /**

@@ -249,7 +249,7 @@ public function historial(Request $request)
 {
     $busqueda = $request->input('buscar');
 
-    $query = Consulta::with(['paciente', 'medico', 'dispensadaPor'])
+    $query = Consulta::with(['paciente', 'medico', 'dispensadaPor', 'medicamentos'])
         ->where('dispensada', true)
         ->orderByDesc('dispensada_en');
 

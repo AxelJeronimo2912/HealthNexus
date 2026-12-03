@@ -16,6 +16,7 @@ use App\Services\PrediccionCostosService;
 use App\Services\SlaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -304,6 +305,7 @@ class DashboardController extends Controller
 
     public function dwhData(DwhService $dwh): \Illuminate\Http\JsonResponse
     {
-        return response()->json($dwh->metricas());
+        // Agregados sobre todo el historial de signos: se reutilizan 10 minutos.
+        return response()->json(Cache::remember('dwh:metricas', now()->addMinutes(10), fn (): array => $dwh->metricas()));
     }
 }

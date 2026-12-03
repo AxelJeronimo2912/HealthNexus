@@ -46,7 +46,7 @@
                     <option value="">— Selecciona un paciente —</option>
                     @foreach ($pacientes ?? [] as $p)
                         @php
-                            $signo = $p->signosVitales->first();
+                            $signo = $p->ultimoSignoVital;
                             $triageEmoji = match ($signo?->triage) {
                                 'rojo' => '🔴',
                                 'naranja' => '🟠',
