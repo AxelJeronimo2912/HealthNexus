@@ -44,7 +44,11 @@ class LoginRequest extends FormRequest
 
     $user = \App\Models\User::where('email', $this->input('email'))->first();
 
-    if (!$user || !\Hash::check($this->input('password'), $user->password)) {
+    // HAL-226: si el correo no existe se verifica contra un hash de relleno, para que la
+    // respuesta tarde lo mismo y no delate qué correos están registrados.
+    $hashAComparar = $user?->password ?? self::hashDeRelleno();
+
+    if (!\Hash::check($this->input('password'), $hashAComparar) || !$user) {
         $this->registrarIntentoFallido();
         throw ValidationException::withMessages([
             'email' => trans('auth.failed'),
@@ -106,6 +110,13 @@ class LoginRequest extends FormRequest
     {
         RateLimiter::hit($this->throttleKey());
         RateLimiter::hit($this->claveIp(), 15 * 60);
+    }
+
+    private static function hashDeRelleno(): string
+    {
+        static $hash = null;
+
+        return $hash ??= \Hash::make('relleno-para-igualar-tiempos');
     }
 
     private function claveIp(): string

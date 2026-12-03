@@ -11,6 +11,7 @@ use App\Models\Cuenta;
 use App\Models\Servicio;
 use App\Enums\AuditEvent;
 use App\Services\AuditoriaService;
+use App\Support\FechaDeFiltro;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class CitaController extends Controller
@@ -19,9 +20,7 @@ class CitaController extends Controller
     {
         $user = auth()->user();
 
-        $fecha = $request->filled('fecha')
-            ? Carbon::parse($request->fecha)
-            : Carbon::today();
+        $fecha = FechaDeFiltro::leer($request->input('fecha'), Carbon::today());
 
         $query = Cita::with(['paciente', 'medico', 'turno', 'signoVital'])
             ->whereDate('fecha_hora', $fecha)
@@ -258,9 +257,7 @@ class CitaController extends Controller
     public function reportePdf(Request $request)
     {
         // Toma la fecha solicitada o usa el día actual por defecto
-        $fecha = $request->filled('fecha') 
-            ? \Carbon\Carbon::parse($request->fecha) 
-            : today();
+        $fecha = FechaDeFiltro::leer($request->input('fecha'), today());
 
         $citas = \App\Models\Cita::with(['paciente', 'medico'])
             ->whereDate('fecha_hora', $fecha)

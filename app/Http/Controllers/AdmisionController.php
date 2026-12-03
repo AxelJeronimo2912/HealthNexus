@@ -15,13 +15,14 @@ use Illuminate\View\View;
 use Illuminate\Http\JsonResponse;
 use App\Enums\AuditEvent;
 use App\Services\AuditoriaService;
+use App\Support\FechaDeFiltro;
 
 class AdmisionController extends Controller
 {
 
     public function index(Request $request): View
     {
-        $fecha = $request->input('fecha', today()->format('Y-m-d'));
+        $fecha = FechaDeFiltro::leer($request->input('fecha'), today())->format('Y-m-d');
         $filtroEstado = $request->input('estado');
         $buscar = $request->input('buscar');
 

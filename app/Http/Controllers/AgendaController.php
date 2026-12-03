@@ -8,10 +8,12 @@ use App\Models\Paciente;
 use App\Models\PacienteMedico;
 use App\Models\SignoVital;
 use App\Models\User;
+use App\Support\FechaDeFiltro;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use App\Models\Turno;
 use App\Models\Servicio;
@@ -23,9 +25,7 @@ class AgendaController extends Controller
     $esAdmin = $user->hasRole('administrador');
     $esMedico = $this->esMedico($user);
 
-    $fecha = $request->filled('fecha')
-        ? Carbon::parse($request->fecha)
-        : Carbon::today();
+    $fecha = FechaDeFiltro::leer($request->input('fecha'), Carbon::today());
 
     $inicioSemana = $fecha->copy()->startOfWeek(Carbon::MONDAY);
     $finSemana = $fecha->copy()->endOfWeek(Carbon::SUNDAY);
@@ -120,24 +120,15 @@ $medicos = $esAdmin
     
     ));
 }
-    public function dia(Request $request): View
+    /**
+     * La vista agenda.dia no existe (la agenda diaria vive dentro de agenda.index):
+     * esta ruta respondía siempre 500. Ahora lleva a la agenda en esa fecha.
+     */
+    public function dia(Request $request): RedirectResponse
     {
-        $fecha = $request->filled('fecha')
-            ? Carbon::parse($request->fecha)
-            : Carbon::today();
+        $fecha = FechaDeFiltro::leer($request->input('fecha'), Carbon::today());
 
-        $user = auth()->user();
-
-        $query = Cita::with(['paciente', 'medico', 'turno', 'especialidad'])
-            ->whereDate('fecha_hora', $fecha);
-
-        if ($this->esMedico($user) && !$user->hasRole('administrador')) {
-            $query->where('medico_id', $user->id);
-        }
-
-        $citas = $query->orderBy('fecha_hora')->get();
-
-        return view('agenda.dia', compact('fecha', 'citas'));
+        return redirect()->route('agenda.index', ['fecha' => $fecha->toDateString()]);
     }
 
  public function create(Request $request): View
@@ -434,15 +425,18 @@ $medicos = $esAdmin
         }
 
         return response()->json($final->values());
+    } catch (ValidationException $e) {
+        throw $e; // datos inválidos: 422 con el detalle, no un 500
     } catch (\Throwable $e) {
         \Log::error('Error en medicosDisponibles: ' . $e->getMessage(), [
             'file' => $e->getFile(),
             'line' => $e->getLine(),
         ]);
 
+        // El mensaje interno (puede traer SQL o rutas del servidor) se queda en el registro.
         return response()->json([
             'error'   => true,
-            'message' => $e->getMessage(),
+            'message' => 'No se pudieron consultar los médicos disponibles.',
         ], 500);
     }
 }
@@ -594,6 +588,8 @@ public function turnosDisponibles(Request $request): JsonResponse
             ->values();
 
         return response()->json($turnos);
+    } catch (ValidationException $e) {
+        throw $e; // datos inválidos: 422 con el detalle, no un 500
     } catch (\Throwable $e) {
         \Log::error('Error en turnosDisponibles: ' . $e->getMessage(), [
             'file' => $e->getFile(),
@@ -602,7 +598,7 @@ public function turnosDisponibles(Request $request): JsonResponse
 
         return response()->json([
             'error'   => true,
-            'message' => $e->getMessage(),
+            'message' => 'No se pudieron consultar los turnos.',
         ], 500);
     }
 }
