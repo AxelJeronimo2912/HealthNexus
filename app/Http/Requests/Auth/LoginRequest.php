@@ -45,14 +45,14 @@ class LoginRequest extends FormRequest
     $user = \App\Models\User::where('email', $this->input('email'))->first();
 
     if (!$user || !\Hash::check($this->input('password'), $user->password)) {
-        RateLimiter::hit($this->throttleKey());
+        $this->registrarIntentoFallido();
         throw ValidationException::withMessages([
             'email' => trans('auth.failed'),
         ]);
     }
 
     if (!$user->activo) {
-        RateLimiter::hit($this->throttleKey());
+        $this->registrarIntentoFallido();
         throw ValidationException::withMessages([
             'email' => 'Tu cuenta está desactivada.',
         ]);
@@ -76,13 +76,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $bloqueadaLaCuenta = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $bloqueadaLaIp = RateLimiter::tooManyAttempts($this->claveIp(), (int) config('limites.login_fallidos_por_ip', 50));
+
+        if (! $bloqueadaLaCuenta && ! $bloqueadaLaIp) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = max(
+            $bloqueadaLaCuenta ? RateLimiter::availableIn($this->throttleKey()) : 0,
+            $bloqueadaLaIp ? RateLimiter::availableIn($this->claveIp()) : 0,
+        );
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [
@@ -90,6 +96,21 @@ class LoginRequest extends FormRequest
                 'minutes' => ceil($seconds / 60),
             ]),
         ]);
+    }
+
+    /**
+     * Cuenta el intento fallido para la cuenta (5 por minuto) y para la IP
+     * (HAL-224: frena a quien prueba muchas cuentas distintas desde un mismo equipo).
+     */
+    private function registrarIntentoFallido(): void
+    {
+        RateLimiter::hit($this->throttleKey());
+        RateLimiter::hit($this->claveIp(), 15 * 60);
+    }
+
+    private function claveIp(): string
+    {
+        return 'login-ip|'.$this->ip();
     }
 
     /**

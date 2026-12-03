@@ -171,6 +171,7 @@ Route::middleware(['auth', 'permission:usuarios.ver'])
     ->group(function () {
         // Usuarios
         Route::get('users/reporte-pdf', [UserController::class, 'reportePdf'])
+         ->middleware('throttle:reportes')
          ->name('users.reporte-pdf');
 
         Route::resource('users', UserController::class);
@@ -257,6 +258,7 @@ Route::middleware(['auth', 'permission:medicamentos.ver'])
 
         // Reporte PDF de medicamentos con stock bajo
         Route::get('/medicamentos/reporte-stock-bajo', [MedicamentoController::class, 'reporteStockBajo'])
+            ->middleware('throttle:reportes')
             ->name('medicamentos.reporte-stock-bajo');
 
         Route::resource('medicamentos', MedicamentoController::class);
@@ -285,6 +287,7 @@ Route::middleware(['auth', 'permission:camas.ver'])
 
         // Reporte PDF de camas
         Route::get('/camas/reporte-pdf', [CamaController::class, 'reporteCamas'])
+            ->middleware('throttle:reportes')
             ->name('camas.reporte-pdf');
 
         Route::resource('camas', CamaController::class);
@@ -345,6 +348,7 @@ Route::middleware(['auth', 'permission:citas.ver'])
 
         // Reporte PDF de citas
         Route::get('/reporte-pdf', [CitaController::class, 'reportePdf'])
+            ->middleware('throttle:reportes')
             ->name('reporte-pdf');
 
         Route::get('/historial', [CitaController::class, 'historial'])->name('historial');
@@ -367,8 +371,8 @@ Route::middleware(['auth', 'permission:consultas.ver'])
         Route::get('/{consulta}', [ConsultaController::class, 'show'])->name('show');
         Route::get('/{consulta}/editar', [ConsultaController::class, 'edit'])->name('edit');
         Route::put('/{consulta}', [ConsultaController::class, 'update'])->name('update');
-        Route::get('/{consulta}/pdf', [ConsultaController::class, 'pdf'])->name('pdf');
-        Route::get('/{consulta}/receta/pdf', [ConsultaController::class, 'pdfReceta'])->name('receta.pdf');
+        Route::get('/{consulta}/pdf', [ConsultaController::class, 'pdf'])->middleware('throttle:reportes')->name('pdf');
+        Route::get('/{consulta}/receta/pdf', [ConsultaController::class, 'pdfReceta'])->middleware('throttle:reportes')->name('receta.pdf');
     });
 
 /*
@@ -476,7 +480,7 @@ Route::middleware(['auth', 'permission:cuentas.ver'])
         Route::post('cuentas/{cuenta}/descuento', [CuentaController::class, 'aplicarDescuento'])->name('cuentas.descuento');
 
         Route::post('cuentas/{cuenta}/cerrar', [CuentaController::class, 'cerrar'])->name('cuentas.cerrar');
-        Route::get('cuentas/{cuenta}/pdf', [CuentaController::class, 'pdf'])->name('cuentas.pdf');
+        Route::get('cuentas/{cuenta}/pdf', [CuentaController::class, 'pdf'])->middleware('throttle:reportes')->name('cuentas.pdf');
 
     });
 /*
@@ -595,7 +599,7 @@ Route::middleware(['auth', 'permission:admision.ver'])
         Route::get('/{admision}', [AdmisionController::class, 'show'])->name('show');
         Route::post('/{admision}/asignar', [AdmisionController::class, 'asignar'])->name('asignar');
         Route::post('/{admision}/derivar', [AdmisionController::class, 'derivar'])->name('derivar');
-        Route::get('/{admision}/pase-salida', [AdmisionController::class, 'paseSalida'])->name('pase-salida');
+        Route::get('/{admision}/pase-salida', [AdmisionController::class, 'paseSalida'])->middleware('throttle:reportes')->name('pase-salida');
         Route::delete('/{admision}', [AdmisionController::class, 'destroy'])->name('destroy');
     });
 
