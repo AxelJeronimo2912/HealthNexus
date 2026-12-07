@@ -1,3 +1,4 @@
+import { normalizarTexto } from './utils/normalizarTexto.js';
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
 
@@ -68,7 +69,7 @@ document.addEventListener('alpine:init', () => {
         items,
         get results() {
             const q = this.q.trim().toLowerCase();
-            const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+            const norm = normalizarTexto;
             let list = q
                 ? this.items.filter((i) => norm(i.label + ' ' + i.section).includes(norm(q)))
                 : this.items;
