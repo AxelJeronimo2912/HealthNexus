@@ -1,29 +1,74 @@
-name: CI Web
+﻿name: CI Web
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
 permissions:
   contents: read
+
 jobs:
   pruebas:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
           extensions: gd, intl, mbstring, pdo_sqlite
-          coverage: none
+          coverage: xdebug
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: composer install --no-interaction --prefer-dist --no-scripts
-      - run: cp .env.example .env && php artisan key:generate
-      - run: npm ci --ignore-scripts
+
+      - name: Instalar dependencias PHP
+        run: composer install --no-interaction --prefer-dist --no-scripts
+
+      - name: Configurar Laravel
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan package:discover --ansi
+
+      - name: Instalar dependencias JavaScript
+        run: npm ci --ignore-scripts
+
+      - name: Pruebas JavaScript con cobertura
+        run: npm run test:js:coverage
+
       - name: Compilar recursos
         run: npm run build
-      - name: Pruebas automatizadas
-        run: vendor/bin/phpunit --no-progress
+
+      - name: Ejecutar suite completa PHP
+        env:
+          XDEBUG_MODE: off
+        run: vendor/bin/phpunit --no-coverage --no-progress
+
+      - name: Pruebas PHP seleccionadas con cobertura
+        env:
+          XDEBUG_MODE: coverage
+        run: >
+          vendor/bin/phpunit
+          tests/Feature/Admin/RoleAccessTest.php
+          tests/Feature/Consultas/ConsultaPdfTest.php
+          tests/Feature/Especialidades/AsignacionEspecialidadesTest.php
+          tests/Feature/Reportes/ReportePersonalTest.php
+          --coverage-html coverage/php/html
+          --coverage-clover coverage/php/clover.xml
+          --no-progress
+
+      - name: Guardar reportes de cobertura
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-cobertura
+          path: |
+            coverage/js/
+            coverage/php/
+          if-no-files-found: warn

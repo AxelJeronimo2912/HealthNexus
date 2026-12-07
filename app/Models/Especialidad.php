@@ -11,6 +11,8 @@ class Especialidad extends Model
 
     protected $table = 'especialidades';
 
+    public const GRUPOS = ['clinica', 'quirurgica', 'diagnostica', 'basica', 'otra'];
+
     protected $fillable = [
         'codigo', 'nombre', 'descripcion', 'grupo',
         'duracion_consulta_default', 'color', 'activo',

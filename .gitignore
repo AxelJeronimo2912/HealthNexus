@@ -30,3 +30,6 @@ Thumbs.db
 /healthnexus
 *.sqlite
 *.sqlite3
+
+# Reportes locales de cobertura
+coverage/
